@@ -902,12 +902,18 @@
             } else {
                 log(`正在同步视频完成进度 (时长: ${totalDur}s)...`, 'info');
             }
-            reportProgress({ total: totalDur, end: totalDur, type: '275002' });
-            if (v && Number.isFinite(v.duration) && v.duration > 2) {
+            const reported = reportProgress({ total: totalDur, end: totalDur, type: '275002' });
+            if (v) {
                 try {
-                    v.currentTime = Math.max(0, v.duration - 1);
-                    v.dispatchEvent(new Event('seeked'));
-                    v.dispatchEvent(new Event('ended'));
+                    if (reported) {
+                        // 已通过接口上报：停止播放，避免播放器按当前（很小的）播放位置再次上报进度
+                        v.pause();
+                    } else if (Number.isFinite(v.duration) && v.duration > 2) {
+                        // 接口不可用时的兜底：跳到结尾，让播放器自己上报播放完成
+                        v.currentTime = Math.max(0, v.duration - 1);
+                        v.dispatchEvent(new Event('seeked'));
+                        v.dispatchEvent(new Event('ended'));
+                    }
                 } catch (e) {
                     // ignore
                 }
